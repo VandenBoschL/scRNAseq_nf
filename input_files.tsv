@@ -1,0 +1,3 @@
+fastq_path  fastq_id  sample_id metadata_array
+mouse_transcriptome/resequencing/ LSK_WT  LSK_WT  [sort=LSK,genotype=WT,condition=early]
+mouse_transcriptome/resequencing/ LSK_OS  LSK_OS  [sort=LSK,genotype=WT,condition=diseased]
