@@ -8,15 +8,17 @@ include { seurat_combine } from './modules/seurat_combine.nf'
 // Pipeline Parameters
 params{
   input: Path
-  resolution: String
+  resolution: Float
   genome: Path
 }
 
 workflow {
   main:
   inputs_ch = channel.fromPath(params.input, checkIfExists: true)
-                  .splitCsv(params.input, sep: '\t', strip: true)
+                  .splitCsv(header: true, sep: '\t', strip: true)
+                  .filter { line -> line.sample_id && line.fastq_path }
                   .map { line -> 
+                    def raw_meta = line.metadata_array?.trim()
                     def meta_map = line.metadata_array // to clean up the metadata column
                         .replaceAll(/\[|\]/, '') // remove brackets, which were there for ease of readability
                         .split(',')
