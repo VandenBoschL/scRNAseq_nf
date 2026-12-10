@@ -17,8 +17,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v5
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/seurat5-custom
+          tags: |
+            type=raw,value=1.0.0
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          tags: gchr.io/${{ github.repository_owner }}/seurat5-custom:1.0.0
+          tags: ${{ steps.meta.outputs.tags }}
