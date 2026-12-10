@@ -2,6 +2,7 @@ name: Build Seurat Image
 on:
   push:
     paths: ['Dockerfile']
+  workflow_dispatch:
 
 jobs: 
   build:
