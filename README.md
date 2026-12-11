@@ -6,6 +6,16 @@ This pipeline is built to streamline the alignment and preprocessing of datasets
 
 At present, this pipeline uses four custom modules, but is intended to be made more flexible depending on the type of assay and input data. This pipeline is actively being built and is not yet ready for release.
 
+## User Guide:
+To run this, you must set up an input file with your raw fastq information. It is formatted as a csv with the following values:
+
+| fastq_path | fastq_id | sample_id | metadata_array |
+| ---------- | -------- | --------- | -------------- |
+| path_to_fastqs | Fastq_ID | Sample_ID | [key1:value1;key2:value2] |
+
+Where your fastq_id is the ID of a given sample in your path, and your sample_id is the desired sample name, allowing you to assign more descriptive names to samples if necessary. The metadata array will allow you to assign metadata values to each sample in Seurat for downstream analysis. Key values are the name of a metadata column in Seurat, and the value is what will be assigned to that column for a given sample. Multiple metadata key:value pairs are allowed, semicolon delimited.
+
+
 ## Modules:
 
 ### Cellranger
