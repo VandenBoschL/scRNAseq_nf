@@ -16,23 +16,25 @@ workflow {
   main:
   inputs_ch = channel.fromPath(params.input, checkIfExists: true)
                   .splitCsv(header: true, sep: '\t', strip: true)
-                  .filter { line -> line.sample_id && line.fastq_path }
+                  .filter { line -> line.sample_id && line.fastq_path } // skip blank lines
                   .map { line -> 
                     def raw_meta = line.metadata_array?.trim()
-                    def meta_map = line.metadata_array // to clean up the metadata column
-                        .replaceAll(/\[|\]/, '') // remove brackets, which were there for ease of readability
-                        .split(',')
-                        .collectEntries { entry ->
-                          def (k, v) = entry.split('=')*.trim() //create key value pairs
-                          [(k): v]
-                        }
+                    def meta_map = (raw_meta && raw_meta != '[]') // to clean up the metadata column
+                        ? raw_meta
+                          .replaceAll(/\[|\]/, '') // remove brackets, which were there for ease of readability
+                          .split(',')
+                          .collectEntries { entry ->
+                            def (k, v) = entry.split('=')*.trim() //create key value pairs
+                           [(k): v]
+                          }
+                        : [:]
                     def meta = [
                         sample_id: line.sample_id,
                         fastq_id: line.fastq_id,
                         metadata: meta_map
                     ]
                     def fastq_dir = file(line.fastq_path, checkIfExists: true)
-                  tuple(meta, fastq_dir) 
+                    tuple(meta, fastq_dir) 
                   }
 
   cellranger_count(inputs_ch, params.genome)
