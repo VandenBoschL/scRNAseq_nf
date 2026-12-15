@@ -24,9 +24,9 @@ process cellranger_count {
   script:
   """
   cellranger count --id=${meta.sample_id} \\
-    --localcores = 8 \\
+    --localcores=8 \\
     --create-bam=true \\
-    --fastqs=${meta.fastq_dir} \\
+    --fastqs=${fastq_dir} \\
     --sample=${meta.fastq_id} \\
     --transcriptome=${genome}
   """

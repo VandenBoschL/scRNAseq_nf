@@ -10,27 +10,38 @@ params{
   input: Path
   resolution: Float
   genome: Path
+  seed: Integer
 }
 
 workflow {
   main:
-  inputs_ch = channel.fromPath(params.input, checkIfExists: true)
-                  .splitCsv(header: true, sep: '\t', strip: true)
-                  .filter { line -> line.sample_id && line.fastq_path } // skip blank lines
+  inputs_ch = channel.fromPath(params.input, checkIfExists: true) // with protections against null lines/values
+                  .splitCsv(header: true, sep: ',', strip: true)
+                  .filter { line -> 
+                    line != null &&
+                    line.sample_id?.trim() &&
+                    line.fastq_path?.trim()
+                  }
                   .map { line -> 
                     def raw_meta = line.metadata_array?.trim()
-                    def meta_map = (raw_meta && raw_meta != '[]') // to clean up the metadata column
-                        ? raw_meta
-                          .replaceAll(/\[|\]/, '') // remove brackets, which were there for ease of readability
-                          .split(',')
-                          .collectEntries { entry ->
-                            def (k, v) = entry.split('=')*.trim() //create key value pairs
-                           [(k): v]
+                    def meta_map = [:]
+                    if (raw_meta && raw_meta != '[]') { // skip blanks
+                      meta_map = raw_meta
+                        .replaceAll(/\[|\]/, '') // remove brackets, which were there for ease of readability
+                        .split(';')
+                        .findAll { it?.trim() }
+                        .collectEntries { entry ->
+                          def parts = entry.split('=', 2)*.trim()
+                          if (parts.size() == 2 && parts[0]) {
+                            [(parts[0]): parts[1]]
+                          } else {
+                            [:]
                           }
-                        : [:]
+                          }
+                    }
                     def meta = [
-                        sample_id: line.sample_id,
-                        fastq_id: line.fastq_id,
+                        sample_id: line.sample_id?.trim(),
+                        fastq_id: line.fastq_id?.trim(),
                         metadata: meta_map
                     ]
                     def fastq_dir = file(line.fastq_path, checkIfExists: true)
@@ -39,8 +50,8 @@ workflow {
 
   cellranger_count(inputs_ch, params.genome)
   cellbender(cellranger_count.out.raw_h5) // remove background noise from cellranger run
-  seurat_process(cellbender.out.filtered_cb_h5) // Preliminary cell filtering and QC
-  seurat_combine(seurat_process.out.single_seurat.collect(), params.resolution)
+  seurat_process(cellbender.out.filtered_cb_h5, params.seed) // Preliminary cell filtering and QC
+  seurat_combine(seurat_process.out.single_seurat.collect(), params.resolution, params.seed)
 
   publish:
     raw_h5 = cellranger_count.out.raw_h5

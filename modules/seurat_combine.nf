@@ -11,6 +11,7 @@ process seurat_combine {
     // Combined channel of intermediate seurat objects
     path("rds_files/*") //staging folder for single_seurat objects
     val resolution
+    val seed
 
     output:
     path("All_samples_clustered_seurat.rds"), emit: combined_seurat
@@ -26,10 +27,10 @@ process seurat_combine {
     library(Seurat)
     library(tidyverse)
     library(openxlsx)
-    set.seed(121891) # Consider adding a seed into the config
+    set.seed(${seed})
 
     # Combine intermediates
-    rds_paths = list.files(path = 'rds_files', pattern = "\\\\.rds\\&", full.names = TRUE)
+    rds_paths = list.files(path = 'rds_files', pattern = "\\\\.rds\$", full.names = TRUE)
     cat("Found", length(rds_paths), "objects to merge.\\n") # Verbose
     seurat_list = lapply(rds_paths, readRDS)
 
@@ -43,7 +44,7 @@ process seurat_combine {
 
     seurat_obj = NormalizeData(seurat_obj)
     seurat_obj = FindVariableFeatures(seurat_obj, selection.method = 'vst', nfeatures = 2000)
-    seurat_obj = ScaleData(seurat_obj, features = rownames(seurat_object))
+    seurat_obj = ScaleData(seurat_obj, features = rownames(seurat_obj))
     seurat_obj = RunPCA(seurat_obj)
 
     # Calculate ndims from explained variance, with some restrictions
@@ -78,14 +79,14 @@ process seurat_combine {
 
     sample_markers = FindAllMarkers(seurat_obj, only.pos = TRUE)
     sample_markers %>%
-        group.by(cluster) %>%
+        group_by(cluster) %>%
         dplyr::filter(avg_log2FC > 1) %>%
         slice_head(n=50) %>%
         ungroup() -> top50
     
     write.xlsx(top50, "All_samples_top_cluster_genes.xlsx")
 
-    saveRDS(seurat_obj, files = "All_samples_clustered_seurat.rds")
+    saveRDS(seurat_obj, file = "All_samples_clustered_seurat.rds")
     """
 
 }

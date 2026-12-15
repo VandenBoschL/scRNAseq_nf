@@ -14,6 +14,7 @@ process seurat_process {
 
     input:
     tuple val(meta), path(filtered_cb_h5)
+    val seed
 
     output:
     path("${meta.sample_id}_seurat.rds"), emit: single_seurat // No longer need the metadata after this module
@@ -22,7 +23,7 @@ process seurat_process {
     script:
     // Assign metadata values
     def meta_assignments = meta.metadata.collect { k, v ->
-        'seurat_obj[["' + k + '"]] <- "' + v + '" ]' // fussy string concatenation to create the lines
+        'seurat_obj[["' + k + '"]] <- "' + v + '"' // fussy string concatenation to create the lines
     }.join('\n')
 
     """
@@ -32,6 +33,7 @@ process seurat_process {
     library(tidyverse)
     library(scCustomize) # For reading in files
     library(scDblFinder)
+    set.seed(${seed})
 
     seurat_obj.data = Read_CellBender_h5_Mat("${filtered_cb_h5}") # Make sure this is the correct encoding
     seurat_obj = CreateSeuratObject(counts = seurat_obj.data, project = "${meta.sample_id}", min.cells=3, min.features = 200)
@@ -51,7 +53,7 @@ process seurat_process {
     MAD_nFeature = mad(seurat_obj[["nFeature_RNA", drop = TRUE]])
     med_nFeature = median(seurat_obj[["nFeature_RNA", drop = TRUE]])
     MAD_upper = med_nFeature + (3 * med_nFeature)
-    MAD_lower = med_nFeature + (3 * med_nFeature)
+    MAD_lower = med_nFeature - (3 * med_nFeature)
     if (MAD_lower < 200){ # Deal with plausible negative values for lower bound MAD
         MAD_lower = 200
     }
@@ -73,26 +75,26 @@ process seurat_process {
     sink("${meta.sample_id}_QC_summary.txt")
     cat("-----------------------------------------------------\\n")
     cat("  QC Summary Report for ${meta.sample_id}\\n")
-    cat("-----------------------------------------------------\\n\\n")
-    cat("Raw Input Cell Numbers:               ", ncells_raw, "\\n")
+    cat("-----------------------------------------------------\\n\\n\\n")
+    cat("Raw Input Cell Numbers: ", ncells_raw, "\\n\\n")
     cat("nFeature_RNA Summary: \\n")
-    cat(feature_summary, "\\n")
-    cat("nFeature Median Absolute Deviation:   ", MAD_nFeature, "\\n")
+    cat(feature_summary, "\\n\\n")
+    cat("nFeature Median Absolute Deviation: ", MAD_nFeature, "\\n\\n")
     cat("nCount_RNA Summary: \\n")
-    cat(count_summary, "\\n")
+    cat(count_summary, "\\n\\n")
     cat("Percent Mitochondrial Summary: \\n")
-    cat(mt_summary, "\\n")
-    cat("Post Feature Filtering Cell Numbers: ", ncells_feature_filt, "\\n")
+    cat(mt_summary, "\\n\\n")
+    cat("Post Feature Filtering Cell Numbers: ", ncells_feature_filt, "\\n\\n")
     cat("Doublets Summary: \\n")
-    cat(dbl_numbers, "\\n")
+    cat(paste(capture.output(print(dbl_numbers)), collapse = "\n"), "\\n\\n")
     cat("\\nSample Metadata:\\n")
     cat(names(seurat_obj@meta.data))
-
-    cat("\\n Preliminary processing filters cells on nFeatures_RNA +/- 3 MAD, <5% Mitochondrial reads, and removes identified doublets.\\n")
+    cat("\\n\\n--------------------------------------------------------------------------------------------------------------------------------\\n)
+    cat("Preliminary processing filters cells on nFeatures_RNA +/- 3 MAD, <5% Mitochondrial reads, and removes identified doublets.\\n")
     cat("Seurat Object ${meta.sample_id}_seurat.rds is ready for downstream merging, normalization, and clustering.\\n")
     sink()
 
     # Write final 
-    saveRDS(seurat_obj, files = "${meta.sample_id}_seurat.rds")
+    saveRDS(seurat_obj, file = "${meta.sample_id}_seurat.rds")
     """
 }
