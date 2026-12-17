@@ -1,0 +1,3 @@
+fastq_path,fastq_id,sample_id,metadata_array
+/path/to/fastqs/,LSK_WT_reseq,LSK_WT,[sort=LSK;genotype=WT;condition=early]
+/path/to/fastqs/,LSK_OS_reseq,LSK_OS,[sort=LSK;genotype=WT;condition=diseased]

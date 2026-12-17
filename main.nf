@@ -15,15 +15,33 @@ params{
 
 workflow {
   main:
+  def sep_char = params.input.toString().toLowerCase().endswith('.csv')? ',' : '\t'
+  def required_cols = ['sample_id', 'fastq_id', 'fastq_path', 'metadata_array']
+  def header_ok = false
+
   inputs_ch = channel.fromPath(params.input, checkIfExists: true) // with protections against null lines/values
-                  .splitCsv(header: true, sep: ',', strip: true)
+                  .splitCsv(header: true, sep: sep_char, strip: true)
+                  .map { line ->
+                    if (!header_ok) {
+                      def missing = required_cols.findAll { !line.containsKey(it) }
+                      if (missing) {
+                        error """
+                        Invalid input file format in '${params.input}'.
+                        Missing required columns: ${missing.join(', ')}
+                        Found columns: ${required_cols.join(sep_char == ',' ? ',' : '\\t)}
+                        """.stripIndent()
+                      }
+                      header_ok = true
+                    }
+                    return line
+                  }
                   .filter { line -> 
                     line != null &&
-                    line.sample_id?.trim() &&
-                    line.fastq_path?.trim()
+                    line.sample_id?.toString()?.trim() &&
+                    line.fastq_path?.toString()?.trim()
                   }
                   .map { line -> 
-                    def raw_meta = line.metadata_array?.trim()
+                    def raw_meta = line.metadata_array?.toString()?.trim()
                     def meta_map = [:]
                     if (raw_meta && raw_meta != '[]') { // skip blanks
                       meta_map = raw_meta
@@ -31,21 +49,22 @@ workflow {
                         .split(';')
                         .findAll { it?.trim() }
                         .collectEntries { entry ->
-                          def parts = entry.split('=', 2)*.trim()
-                          if (parts.size() == 2 && parts[0]) {
-                            [(parts[0]): parts[1]]
-                          } else {
-                            [:]
-                          }
+                          def parts = entry.split('=', 2)
+                          def k = parts[0]?.trim()
+                          def v = parts.size() > 1 ? parts[1]?.trim() : ''
+                          k ? [(k): v] : [:]
                           }
                     }
                     def meta = [
-                        sample_id: line.sample_id?.trim(),
-                        fastq_id: line.fastq_id?.trim(),
-                        metadata: meta_map
+                        sample_id: line.sample_id.toString().trim(),
+                        fastq_id : (line.fastq_id ?: line.sample_id).toString().trim(),
+                        metadata : meta_map
                     ]
-                    def fastq_dir = file(line.fastq_path, checkIfExists: true)
+                    def fastq_dir = file(line.fastq_path.toString().trim(), checkIfExists: true)
                     tuple(meta, fastq_dir) 
+                  }
+                  .ifEmpty {
+                    error " No valid sample rows found in '${params.input}'. Check that the file is non-empty and uses the header: ${required_cols.join(sep_char == ',' ? ',' : '\\t')}"
                   }
 
   cellranger_count(inputs_ch, params.genome)
