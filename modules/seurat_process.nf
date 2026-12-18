@@ -2,8 +2,7 @@
 
 /*
 * For each sample, run basic Seurat processing
-* Mitochondrial reads written for MOUSE
-* Rewrite percent mt if you need this to be for human
+* Mitochondrial pattern is set for MOUSE (^mt-); change to '^MT-' for human
 * This module is written only for early processing of single samples
 * Downstream normalization and clustering to be done in later modules
 */
@@ -24,7 +23,7 @@ process seurat_process {
     // Assign metadata values
     def meta_assignments = meta.metadata.collect { k, v ->
         'seurat_obj[["' + k + '"]] <- "' + v + '"' // fussy string concatenation to create the lines
-    }.join('\n')
+    }.join('\n      ')
 
     """
     #!/usr/bin/env Rscript
@@ -43,7 +42,7 @@ process seurat_process {
     # Add Metadata values
     ${meta_assignments}
 
-    seurat_obj[['percent.mt']] = PercentageFeatureSet(seurat_obj, pattern = '^mt-')
+    seurat_obj[['percent.mt']] = PercentageFeatureSet(seurat_obj, pattern = '^mt-') \\ Change if working in human
 
     feature_summary = summary(seurat_obj[['nFeature_RNA']])
     count_summary = summary(seurat_obj[['nCount_RNA']])
@@ -52,8 +51,8 @@ process seurat_process {
     # subset object on MAD for nfeatures
     MAD_nFeature = mad(seurat_obj[["nFeature_RNA", drop = TRUE]])
     med_nFeature = median(seurat_obj[["nFeature_RNA", drop = TRUE]])
-    MAD_upper = med_nFeature + (3 * med_nFeature)
-    MAD_lower = med_nFeature - (3 * med_nFeature)
+    MAD_upper = med_nFeature + (3 * MAD_nFeature)
+    MAD_lower = med_nFeature - (3 * MAD_nFeature)
     if (MAD_lower < 200){ # Deal with plausible negative values for lower bound MAD
         MAD_lower = 200
     }
@@ -78,19 +77,19 @@ process seurat_process {
     cat("-----------------------------------------------------\\n\\n\\n")
     cat("Raw Input Cell Numbers: ", ncells_raw, "\\n\\n")
     cat("nFeature_RNA Summary: \\n")
-    cat(feature_summary, "\\n\\n")
+    cat(paste(capture.output(print(feature_summary)), collapse = "\\n"), "\\n\\n")
     cat("nFeature Median Absolute Deviation: ", MAD_nFeature, "\\n\\n")
     cat("nCount_RNA Summary: \\n")
-    cat(count_summary, "\\n\\n")
+    cat(paste(capture.output(print(count_summary)), collapse = "\\n"), "\\n\\n")
     cat("Percent Mitochondrial Summary: \\n")
-    cat(mt_summary, "\\n\\n")
+    cat(paste(capture.output(print(mt_summary)), collapse = "\\n"), "\\n\\n")
     cat("Post Feature Filtering Cell Numbers: ", ncells_feature_filt, "\\n\\n")
     cat("Doublets Summary: \\n")
-    cat(paste(capture.output(print(dbl_numbers)), collapse = "\n"), "\\n\\n")
+    cat(paste(capture.output(print(dbl_numbers)), collapse = "\\n"), "\\n\\n")
     cat("\\nSample Metadata:\\n")
     cat(names(seurat_obj@meta.data))
-    cat("\\n\\n--------------------------------------------------------------------------------------------------------------------------------\\n)
-    cat("Preliminary processing filters cells on nFeatures_RNA +/- 3 MAD, <5% Mitochondrial reads, and removes identified doublets.\\n")
+    cat("\\n\\n-----------------------------------------------------\\n")
+    cat("Preliminary processing filters cells on nFeature_RNA +/- 3 MAD, <5% Mitochondrial reads, and removes identified doublets.\\n")
     cat("Seurat Object ${meta.sample_id}_seurat.rds is ready for downstream merging, normalization, and clustering.\\n")
     sink()
 

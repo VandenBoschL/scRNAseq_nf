@@ -6,7 +6,7 @@
 */
 
 process cellranger_count {
-  
+  tag "${meta.sample_id}"
   input:
     tuple val(meta), path(fastq_dir)
     path genome
@@ -24,7 +24,7 @@ process cellranger_count {
   script:
   """
   cellranger count --id=${meta.sample_id} \\
-    --localcores=8 \\
+    --localcores=${task.cpus} \\
     --create-bam=true \\
     --fastqs=${fastq_dir} \\
     --sample=${meta.fastq_id} \\

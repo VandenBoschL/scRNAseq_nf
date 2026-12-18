@@ -7,6 +7,8 @@
 
 
 process seurat_combine {
+    tag "all_samples"
+
     input: 
     // Combined channel of intermediate seurat objects
     path("rds_files/*") //staging folder for single_seurat objects
@@ -61,6 +63,9 @@ process seurat_combine {
     drop_pc = which(abs(diff(pct)) < minpct)[1]
     cum_idx = which(csum > csum_thresh)[1]
     selected_pcs = min(drop_pc, cum_idx, na.rm = TRUE) # Which comes first
+    if (is.na(selected_pcs) || is.infinite(selected_pcs)) {
+        selected_pcs <- max_dims
+    }
 
     use_dims = max(min_dims, min(selected_pcs, max_dims)) # Move within acceptable range
 

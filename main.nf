@@ -93,6 +93,7 @@ workflow {
     bam = cellranger_count.out.bam
     filtered_matrix = cellranger_count.out.filtered_matrix
     filtered_cb_h5 = cellbender.out.filtered_cb_h5
+    cb_report = cellbender.out.cb_report
     single_seurat = seurat_process.out.single_seurat
     single_qc = seurat_process.out.single_qc
     combined_seurat = seurat_combine.out.combined_seurat
@@ -119,6 +120,10 @@ output {
     mode 'copy'
   }
   filtered_cb_h5 {
+    path 'cellranger'
+    mode 'copy'
+  }
+  cp_report {
     path 'cellranger'
     mode 'copy'
   }

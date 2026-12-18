@@ -88,8 +88,8 @@ As many experiments combine multiple conditions for comparative analysis, this f
 ## Outputs:
 Results will be saved to the `results/` directory by default:
 - `results/cellranger/`
-    - **CellBender:** `<sample_id>_filtered.h5` (ambient-RNA-filtered matrix for downstream use)
     - **Cell Ranger:** `<sample_id>/outs/raw_feature_bc_matrix.h5`, `<sample_id>/outs/filtered_feature_bc_matrix/`, `<sample_id>/outs/possorted_genome_bam.bam`, `<sample_id>/outs/web_summary.html`
+    - **CellBender:** `<sample_id>_filtered.h5` (ambient-RNA-filtered matrix for downstream use), `<sample_id>_report.html`
 - `results/seurat/`
     - Per-sample QC summary (`.txt`)
     - Per-sample unclustered Seurat RDS files
