@@ -1,0 +1,12 @@
+# Directories
+work/
+apptainer_cache/
+results/
+.nextflow/
+.vscode/
+
+# Files
+.nextflow.log*
+input_files_real.csv
+input_files.tsv
+main_testing.nf

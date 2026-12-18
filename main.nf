@@ -1,5 +1,11 @@
 #!/usr/bin/env nextflow
+/*
+ * scRNA-seq processing pipeline (Cell Ranger -> CellBender -> Seurat 5)
+ * Author: Leah VandenBosch
+ */
 
+
+// Modules Utilized
 include { cellranger_count } from './modules/cellranger.nf'
 include { cellbender } from './modules/cellbender.nf'
 include { seurat_process } from './modules/seurat_process.nf'
@@ -15,10 +21,12 @@ params{
 
 workflow {
   main:
-  def sep_char = params.input.toString().toLowerCase().endswith('.csv')? ',' : '\t'
+  def sep_char = params.input.toString().toLowerCase().endsWith('.csv')? ',' : '\t'
   def required_cols = ['sample_id', 'fastq_id', 'fastq_path', 'metadata_array']
   def header_ok = false
+  def seen_samples  = [] as Set
 
+  // Handle inputs in input_files.csv
   inputs_ch = channel.fromPath(params.input, checkIfExists: true) // with protections against null lines/values
                   .splitCsv(header: true, sep: sep_char, strip: true)
                   .map { line ->
@@ -28,7 +36,9 @@ workflow {
                         error """
                         Invalid input file format in '${params.input}'.
                         Missing required columns: ${missing.join(', ')}
-                        Found columns: ${required_cols.join(sep_char == ',' ? ',' : '\\t)}
+                        Found columns: ${line.keySet().join(', ')}
+                        Expected header: ${required_cols.join(sep_char == ',' ? ',' : '\\t')}
+                        Tip: If using a .tsv, check for real TAB characters with: cat -A ${params.input}
                         """.stripIndent()
                       }
                       header_ok = true
@@ -40,7 +50,11 @@ workflow {
                     line.sample_id?.toString()?.trim() &&
                     line.fastq_path?.toString()?.trim()
                   }
-                  .map { line -> 
+                  .map { line ->
+                    def sample_id = line.sample_id.toString().trim()
+                    if (!seen_samples.add(sample_id)) {
+                      error "Duplicate sample_id '${sample_id}' found in '${params.input}'. Every row must have a unique sample_id."
+                    }
                     def raw_meta = line.metadata_array?.toString()?.trim()
                     def meta_map = [:]
                     if (raw_meta && raw_meta != '[]') { // skip blanks
@@ -56,7 +70,7 @@ workflow {
                           }
                     }
                     def meta = [
-                        sample_id: line.sample_id.toString().trim(),
+                        sample_id: sample_id,
                         fastq_id : (line.fastq_id ?: line.sample_id).toString().trim(),
                         metadata : meta_map
                     ]
@@ -67,6 +81,7 @@ workflow {
                     error " No valid sample rows found in '${params.input}'. Check that the file is non-empty and uses the header: ${required_cols.join(sep_char == ',' ? ',' : '\\t')}"
                   }
 
+  // Run modules
   cellranger_count(inputs_ch, params.genome)
   cellbender(cellranger_count.out.raw_h5) // remove background noise from cellranger run
   seurat_process(cellbender.out.filtered_cb_h5, params.seed) // Preliminary cell filtering and QC
@@ -109,7 +124,7 @@ output {
   }
   single_seurat {
     path 'seurat'
-    mode 'symlink' // Temp file not to take up extra disc space
+    mode 'symlink' // Temp file not to take up extra disk space
   }
   single_qc {
     path 'seurat'
