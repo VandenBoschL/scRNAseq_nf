@@ -123,7 +123,7 @@ output {
     path 'cellranger'
     mode 'copy'
   }
-  cp_report {
+  cb_report {
     path 'cellranger'
     mode 'copy'
   }
